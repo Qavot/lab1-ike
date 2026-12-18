@@ -1,5 +1,5 @@
 import sys
-import hashlib
+import hmac
 import itertools
 import string
 import time
@@ -28,12 +28,9 @@ def detect_algo(hash_hex):
     return "unknown"
 
 
-def make_hash(algo, password, task):
-    h = hashlib.new(algo)
-    h.update(password.encode())
-    for key in ("g_y", "g_x", "Cr", "Ci", "SAi", "IDi", "Nr", "Ni"):
-        h.update(bytes.fromhex(task[key]))
-    return h.hexdigest()
+def make_hash(algo, password, ninr, msg):
+    skeyid = hmac.new(password.encode(), ninr, algo).digest()
+    return hmac.new(skeyid, msg, algo).hexdigest()
 
 
 def main():
@@ -48,11 +45,16 @@ def main():
     task = parse_task(file_path)
     algo = detect_algo(task["HASH"])
     if algo == "unknown":
-        print("Unknown hash type")
+        print("Неизвестный тип хэша")
         sys.exit(1)
     total = 1
     for i in alphabets:
         total *= len(i)
+
+    ninr = bytes.fromhex(task["Ni"]) + bytes.fromhex(task["Nr"])
+    msg = b""
+    for key in ("g_y", "g_x", "Cr", "Ci", "SAi", "IDi"):
+        msg += bytes.fromhex(task[key])
 
     print("Алгоритм:", algo)
     print("Маска:", mask)
@@ -66,11 +68,11 @@ def main():
     for t in itertools.product(*alphabets):
         password = "".join(t)
         checked += 1
-        if make_hash(algo, password, task) == task["HASH"]:
+        if make_hash(algo, password, ninr, msg) == task["HASH"]:
             found = password
             break
         now = time.time()
-        if now - last_update >= 0.3:
+        if now - last_update >= 1:
             last_update = now
             percent = 100.0 * checked / total
             print("\rПроверено: %d/%d (%.2f%%), текущий: %s" % (checked, total, percent,  password), end="", flush=True)

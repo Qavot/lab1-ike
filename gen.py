@@ -1,5 +1,5 @@
 import sys
-import hashlib
+import hmac
 
 NI = "55eba8025a4de4cdd8dca07300bae6d75ba462eae63dc090dcaee66631f6e0ba"
 NR = "98ee50b00f35e1346dda8e8ae742a9f4b3dc1e5ec242237884c35a7574466168"
@@ -11,12 +11,14 @@ SAI = "940f147229b7c3c7e21ae7ed9501d64f"
 IDI = "2693642aaa74e173d46de3f3965ee1d3"
 
 
+
 def make_hash(method, password):
-    h = hashlib.new(method)
-    h.update(password.encode())
-    for field in (GY, GX, CR, CI, SAI, IDI, NR, NI):
-        h.update(bytes.fromhex(field))
-    return h.hexdigest()
+    skeyid = hmac.new(password.encode(), bytes.fromhex(NI) + bytes.fromhex(NR), method).digest()
+    msg = b""
+    for field in (GY, GX, CR, CI, SAI, IDI):
+        msg += bytes.fromhex(field)
+    return hmac.new(skeyid, msg, method).hexdigest()
+
 
 
 def main():
